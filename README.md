@@ -61,3 +61,10 @@ USAGE
 3. Enter an app name, Store URL, or Product ID.
 4. Select package number(s) to download, then choose whether to
    install immediately or save the offline kit folder.
+
+   
+🚀 What's Next (Upcoming Features)
+
+Active development is underway on the next major updates for WinStoreKit:
+• Modern Windows 11 GUI: Transitioning from a console utility to a sleek, native Windows 11 interface with live search cards, visual download queues, and one-click controls.
+• Windows ISO Integration ($OEM$ / First-Boot Auto-Deploy): Automatically package your downloaded Store apps alongside a pre-configured first-boot setup script ready to drop straight into a custom Windows 10/11 installation ISO—so all your apps and dependencies are already installed automatically on first boot after a fresh install or reinstall.
