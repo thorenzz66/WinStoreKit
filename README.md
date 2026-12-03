@@ -61,4 +61,3 @@ USAGE
 3. Enter an app name, Store URL, or Product ID.
 4. Select package number(s) to download, then choose whether to
    install immediately or save the offline kit folder.
-========================================================================
