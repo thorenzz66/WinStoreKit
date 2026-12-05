@@ -1,0 +1,31 @@
+WINSTOREKIT V2
+------------------------------
+
+WinStoreKit V2 je nástroj pre Windows určený na vyhľadávanie aplikácií z katalógu Microsoft Store a prípravu kompletných offline inštalačných balíkov.
+
+HLAVNÉ FUNKCIE
+
+• Vyhľadávanie a objavovanie aplikácií z Microsoft Store.
+• Sťahovanie aplikačných balíkov.
+• Automatické zhromažďovanie potrebných závislostí.
+• Vytváranie kompletných balíkov na offline inštaláciu.
+• Hromadné sťahovanie a inštalácia aplikácií.
+• Samostatný offline inštalačný proces.
+
+OFFLINE INŠTALÁCIA
+
+Hlavným cieľom WinStoreKit je umožniť používateľom pripraviť aplikácie a ich potrebné závislosti vopred, aby ich bolo možné nainštalovať aj bez aktívneho internetového pripojenia.
+
+DOSTUPNOSŤ A LICENCIE
+
+WinStoreKit kontroluje dostupné cenové informácie v katalógu Microsoft Store. Dostupnosť aplikácií a ich licenčné podmienky sa môžu líšiť podľa regiónu a vydavateľa. Aplikácie s nákupmi v aplikácii nemusia byť automaticky bezplatné.
+
+O PROJEKTE
+
+WinStoreKit V2 nadväzuje na pôvodný WinStoreKit V1 – Offline Builder a zachováva jeho pôvodnú offline funkcionalitu.
+
+Autor: Thorenzz
+Projekt: WinStoreKit
+Verzia: 2.0.1 Alpha
+
+WinStoreKit nie je produkt spoločnosti Microsoft a nie je s ňou oficiálne prepojený.

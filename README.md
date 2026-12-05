@@ -21,6 +21,21 @@ The project currently contains two generations:
 
 V2 is the primary development direction, while V1 remains preserved as part of the project's history and functionality.
 
+## Screenshots
+
+### Discover
+
+| Light mode | Dark mode |
+|---|---|
+| ![Discover Light](docs/screenshots/discover-light.png) | ![Discover Dark](docs/screenshots/discover-dark.png) |
+
+### Downloads
+
+| Light mode | Dark mode |
+|---|---|
+| ![Downloads Light](docs/screenshots/downloads-light.png) | ![Downloads Dark](docs/screenshots/downloads-dark.png) |
+
+
 ## Features
 
 ### WinStoreKit V2

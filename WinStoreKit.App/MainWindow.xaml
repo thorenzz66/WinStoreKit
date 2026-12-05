@@ -326,21 +326,14 @@
                                         HorizontalAlignment="Left"/>
                             </StackPanel>
 
-                            <Border Grid.Column="1"
-                                    Width="150"
-                                    Height="150"
-                                    CornerRadius="28"
-                                    Background="#3978D5"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center">
+                            <Image Grid.Column="1"
+       Source="Assets/WinStoreKit.png"
+       Width="150"
+       Height="150"
+       Stretch="Uniform"
+       HorizontalAlignment="Center"
+       VerticalAlignment="Center"/>
 
-                                <TextBlock Text="W"
-                                           FontSize="100"
-                                           FontWeight="Bold"
-                                           Foreground="White"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"/>
-                            </Border>
                         </Grid>
                     </Border>
 
