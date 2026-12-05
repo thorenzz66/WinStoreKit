@@ -1,0 +1,64 @@
+========================================================================
+  WinStoreKit v1.0 - Priamy tvorca offline balíkov z Microsoft Store
+  Vytvoril: Thorenzz
+========================================================================
+
+PREHĽAD
+-------
+WinStoreKit v1.0 je samostatný, prenosný nástroj pre Windows 10/11,
+ktorý sťahuje oficiálne balíky z Microsoft Store (.msix, .appx,
+.msixbundle, .appxbundle) a všetky potrebné runtime knižnice priamo
+z oficiálnych CDN serverov spoločnosti Microsoft — bez nutnosti mať
+nainštalovanú aplikáciu Microsoft Store alebo účet Microsoft.
+
+HLAVNÉ FUNKCIE
+--------------
+1. Obídenie regionálnych obmedzení (Geo-Lock Bypass)
+   Kombinuje lokálny katalóg Microsoft Store ([MSStore]) s globálnym,
+   regionálne neobmedzeným Store REST API ([ManifestAPI]). Umožňuje
+   vyhľadať a stiahnuť aplikácie dostupné len v USA alebo blokované
+   v EÚ/EHP (napr. Microsoft PC Manager) bez zmeny regiónu vo Windows
+   alebo použitia VPN.
+
+2. Inteligentná dávková autoinštalácia a offline balíky
+   V každom stiahnutom priečinku automaticky vygeneruje pripravené
+   inštalačné skripty:
+   - install.bat        : Viditeľná inštalácia pre všetkých používateľov
+   - install_silent.bat : Tichá inštalácia na pozadí pre hromadné nasadenie
+   - packages_included.txt : Prehľadový zoznam všetkých balíkov a verzií
+   Závislosti (VCLibs, AppRuntime, UI.Xaml, NET.Native) sa automaticky
+   nainštalujú ešte pred samotnými aplikáciami a voliteľná výzva
+   „Chcete balíky nainštalovať teraz?“ umožní okamžitú inštaláciu hneď
+   po stiahnutí.
+
+3. Tvorba multi-balíkov a podpora priamych odkazov
+   - Možnosť zaradiť viacero aplikácií naraz (napr. 1,3 alebo all) do
+     jedného priečinka.
+   - Kedykoľvek môžete pridať ďalšie aplikácie do existujúceho priečinka.
+   - Podpora priameho vloženia odkazu apps.microsoft.com alebo ID produktu
+     (9NBL... / XP...).
+   - Bezpečné sťahovanie cez dočasné .part súbory s 3-násobným opakovaním
+     pri chybe, preskočením už stiahnutých súborov a zobrazením rýchlosti.
+
+PRE KOHO JE NÁSTROJ URČENÝ
+--------------------------
+* Používatelia Windows 11 LTSC, Tiny11 a upravených/odľahčených systémov
+  Inštalácia oficiálnych Store aplikácií a kodekov (napr. HEVC) na
+  systémoch, kde bol Microsoft Store alebo Winget odstránený či vypnutý.
+
+* Používatelia narážajúci na regionálne blokovanie aplikácií
+  Priame stiahnutie oficiálnych Store balíkov uzamknutých pre iné krajiny.
+
+* IT administrátori, servisní technici a používatelia Ventoy USB
+  Vytváranie prenosných offline inštalačných balíkov, ktoré jedným
+  kliknutím nainštalujú aplikácie pre všetkých používateľov na akomkoľvek
+  PC s Windows 10/11 — bez prihlasovania do účtu Microsoft.
+
+POUŽITIE
+--------
+1. Spustite WinStoreKit.exe (automaticky si vyžiada práva správcu).
+2. Vyberte zdroj vyhľadávania [3] (Kombinácia oboch zdrojov).
+3. Zadajte názov aplikácie, odkaz zo Store alebo ID produktu.
+4. Vyberte číslo (alebo čísla) balíka na stiahnutie a zvoľte, či ho
+   chcete hneď nainštalovať alebo len uložiť ako offline balík.
+========================================================================
