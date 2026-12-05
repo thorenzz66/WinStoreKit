@@ -1,70 +1,166 @@
 # WinStoreKit
-Direct Microsoft Store Offline Package Builder &amp; Global App Fetcher (Geo-Lock Bypass + Batch Auto-Install)
 
+**A Microsoft Store package discovery and offline deployment toolkit for Windows.**
 
-  WinStoreKit v1.0 - Direct Microsoft Store Offline Package Builder
-  Made by Thorenzz
+WinStoreKit is a Windows application project designed to make discovering, downloading and preparing Microsoft Store applications for offline installation easier.
 
+It combines a modern Windows desktop experience with practical offline deployment capabilities, allowing users to build reusable installation packages containing applications and their required dependencies.
 
-OVERVIEW
---------
-WinStoreKit v1.0 is a standalone, portable Windows 10/11 utility that
-downloads official Microsoft Store packages (.msix, .appx, .msixbundle,
-.appxbundle) and all required runtime dependencies directly from
-Microsoft's official CDN servers—without needing the Microsoft Store
-app or a Microsoft account.
+**Current development release: V2.0.1 Alpha**
 
-HIGHLIGHTED FEATURES
---------------------
-1. Global Geo-Lock Bypass
-   Combines your local Microsoft Store catalog ([MSStore]) with
-   Microsoft's global, region-agnostic Store REST API ([ManifestAPI]).
-   Download US-only or region-blocked apps (such as EU/EEA-restricted
-   Microsoft tools) without changing Windows region settings or using
-   a VPN.
+---
 
-2. Smart Batch Auto-Install & Offline Deployment Kits
-   Automatically generates ready-to-run batch installers inside every
-   downloaded kit folder:
-   - install.bat        : Visible all-users provisioned installer
-   - install_silent.bat : Silent background installer for deployment
-   - packages_included.txt : Audit log of all packages & versions
-   Dependencies (VCLibs, AppRuntime, UI.Xaml, NET.Native) are
-   automatically provisioned before apps, and an optional "Install Now?"
-   prompt lets you deploy immediately after downloading.
+## Overview
 
-3. Multi-App Kit Builder & Direct Link Support
-   - Queue multiple apps at once (e.g., 1,3 or all) into one folder.
-   - Add more apps into an existing kit folder at any time.
-   - Paste any apps.microsoft.com link or Product ID (9NBL... / XP...).
-   - Atomic .part downloads with 3x retry, cache skip, and live speed.
+WinStoreKit has evolved from a PowerShell-based offline package builder into a modern Windows desktop application.
 
-4. MS Store will detect installed app and update it as it was installed via store.
+The project currently contains two generations:
 
-WHO IT IS FOR
--------------
-* Windows 11 LTSC, Tiny11 & Debloated OS Users
-  Install official Store apps and system codecs on stripped Windows
-  installs where the Store or Winget is missing.
+- **WinStoreKit V1:** The original PowerShell-based offline Store package builder.
+- **WinStoreKit V2:** The new WPF desktop application, featuring a redesigned interface and an expanded application management workflow.
 
-* Users Behind Regional Store Restrictions
-  Download official Store packages locked to other regions directly.
+V2 is the primary development direction, while V1 remains preserved as part of the project's history and functionality.
 
-* IT Admins, System Builders & Ventoy Toolkit Users
-  Create portable offline app packs that provision software for all
-  users on any Windows 10/11 PC with a single click.
+## Features
 
-USAGE
------
-1. Launch WinStoreKit.exe (runs with Administrator rights).
-2. Pick Search Source [3] (Both Sources Combined).
-3. Enter an app name, Store URL, or Product ID.
-4. Select package number(s) to download, then choose whether to
-   install immediately or save the offline kit folder.
+### WinStoreKit V2
 
-   
-🚀 What's Next (Upcoming Features)
+The new desktop application includes:
 
-Active development is underway on the next major updates for WinStoreKit:
-• Modern Windows 11 GUI: Transitioning from a console utility to a sleek, native Windows 11 interface with live search cards, visual download queues, and one-click controls.
-• Windows ISO Integration ($OEM$ / First-Boot Auto-Deploy): Automatically package your downloaded Store apps alongside a pre-configured first-boot setup script ready to drop straight into a custom Windows 10/11 installation ISO—so all your apps and dependencies are already installed automatically on first boot after a fresh install or reinstall.
+- **Application discovery** – Explore and search for Microsoft Store applications.
+- **Download Center** – Manage application downloads through a dedicated interface.
+- **Automatic dependency collection** – Identify and collect required application dependencies.
+- **Framework package handling** – Include relevant framework packages alongside applications.
+- **Batch downloads** – Download multiple applications in a single workflow.
+- **Offline package preparation** – Prepare application packages and dependencies together for offline deployment.
+- **Modern Windows interface** – A Windows 11-inspired desktop experience with light and dark themes.
+
+### WinStoreKit V1 – Legacy Offline Builder
+
+The original PowerShell implementation provides:
+
+- Microsoft Store application searches using Winget and Store REST APIs.
+- Support for Microsoft Store product IDs.
+- Free-app eligibility checks using Microsoft Store pricing information.
+- Multiple application selection.
+- Package download queues with retry handling.
+- Download progress and speed reporting.
+- Reusable offline installation folders.
+- Generated installation scripts for visible or silent current-user installation.
+- Package manifests documenting downloaded files.
+
+V1 supports free applications, including free applications that offer in-app purchases. Paid applications are excluded by its eligibility checks.
+
+---
+
+## Downloads
+
+Official release builds will be published through the repository's **GitHub Releases** section.
+
+V2 release packages are planned in two configurations:
+
+| Package | Description |
+|---|---|
+| Standalone | Self-contained Windows x64 application. Includes the required .NET runtime. |
+| Framework-dependent | Smaller Windows x64 package requiring the .NET 10 Desktop Runtime. |
+
+The standalone package is recommended for users who do not already have the required runtime installed.
+
+---
+
+## Requirements
+
+**WinStoreKit V2**
+
+- Windows 10 or Windows 11 (64-bit).
+- For the framework-dependent build: .NET 10 Windows Desktop Runtime (x64).
+- Internet connection for online Store discovery and downloads.
+
+**WinStoreKit V1**
+
+- Windows.
+- Windows PowerShell.
+- Winget for the Winget search option.
+- Internet connection.
+
+---
+
+## Building from Source
+
+WinStoreKit V2 uses:
+
+- C#
+- .NET 10
+- Windows Presentation Foundation (WPF)
+
+Clone the repository:
+
+```powershell
+git clone https://github.com/Thorenzz66/WinStoreKit.git
+cd WinStoreKit
+```
+
+Build the application:
+
+```powershell
+dotnet build .\WinStoreKit.App\WinStoreKit.App.csproj -c Release
+```
+
+Publish a standalone Windows x64 build:
+
+```powershell
+dotnet publish .\WinStoreKit.App\WinStoreKit.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\artifacts\WinStoreKit-Standalone
+```
+
+Publish a framework-dependent Windows x64 build:
+
+```powershell
+dotnet publish .\WinStoreKit.App\WinStoreKit.App.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o .\artifacts\WinStoreKit-Framework
+```
+
+---
+
+## Development Roadmap
+
+Planned areas of continued development include:
+
+- Further refinement of the desktop interface.
+- Improved download reliability and error handling.
+- Enhanced download progress and management.
+- Expanded application discovery and search.
+- Further refinement of installation workflows.
+- Additional usability improvements.
+
+Roadmap items represent development intentions and are not guaranteed release features.
+
+---
+
+## Important Information
+
+WinStoreKit is an independent community project and is not affiliated with, endorsed by, or officially supported by Microsoft.
+
+V1 uses Microsoft Store catalogue services and a third-party service to resolve package download links. Availability and compatibility of external services may change.
+
+Application availability, licensing, regional restrictions and installation requirements remain subject to the original publishers and Microsoft Store.
+
+Always ensure that you have the appropriate rights and licences for the applications you download and deploy.
+
+---
+
+## Project Status
+
+**V2.0.1 Alpha**
+
+WinStoreKit V2 is actively under development. Features and interfaces may change as the project evolves.
+
+Feedback, bug reports and suggestions are welcome.
+
+---
+
+## Author
+
+**Thorenzz**
+
+Created and developed independently.
+
+*Built with a focus on practical Windows application management, offline deployment and usability.*

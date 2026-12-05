@@ -5,27 +5,37 @@ $visibleBatContent = @'
 cd /d "%~dp0"
 
 echo ===================================================
-echo  Step 1: Provisioning Dependencies for All Users
+echo  Step 1: Installing Dependencies for Current User
 echo ===================================================
 for /r %%F in (*VCLibs*.appx *VCLibs*.msix *AppRuntime*.appx *AppRuntime*.msix *UI.Xaml*.appx *UI.Xaml*.msix *NET.Native*.appx *NET.Native*.msix) do (
     echo Installing dependency: %%~nxF
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-AppxProvisionedPackage -Online -PackagePath '%%F' -SkipLicense -ErrorAction SilentlyContinue" >nul
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-AppxPackage -Path '%%F' -ErrorAction Stop"
+    if errorlevel 1 (
+        echo Failed to install dependency: %%~nxF
+        pause
+        exit /b 1
+    )
 )
 
 echo.
 echo ===================================================
-echo  Step 2: Provisioning Store Apps for All Users
+echo  Step 2: Installing Apps for Current User
 echo ===================================================
 for /r %%F in (*.appx *.msix *.appxbundle *.msixbundle) do (
     echo %%~nxF | findstr /i "VCLibs AppRuntime UI.Xaml NET.Native" >nul
     if errorlevel 1 (
         echo Installing app: %%~nxF
-        powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-AppxProvisionedPackage -Online -PackagePath '%%F' -SkipLicense"
+        powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-AppxPackage -Path '%%F' -ErrorAction Stop"
+        if errorlevel 1 (
+            echo Failed to install app: %%~nxF
+            pause
+            exit /b 1
+        )
     )
 )
 
 echo.
-echo All installations complete for all users!
+echo Installation completed for the current user.
 pause
 '@
 
@@ -34,13 +44,15 @@ $silentBatContent = @'
 cd /d "%~dp0"
 
 for /r %%F in (*VCLibs*.appx *VCLibs*.msix *AppRuntime*.appx *AppRuntime*.msix *UI.Xaml*.appx *UI.Xaml*.msix *NET.Native*.appx *NET.Native*.msix) do (
-    powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Add-AppxProvisionedPackage -Online -PackagePath '%%F' -SkipLicense -ErrorAction SilentlyContinue" >nul 2>&1
+    powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "try { Add-AppxPackage -Path '%%F' -ErrorAction Stop } catch { $_ | Out-File -Append -LiteralPath '%~dp0install_errors.log'; exit 1 }" >nul 2>&1
+    if errorlevel 1 exit /b 1
 )
 
 for /r %%F in (*.appx *.msix *.appxbundle *.msixbundle) do (
     echo %%~nxF | findstr /i "VCLibs AppRuntime UI.Xaml NET.Native" >nul
     if errorlevel 1 (
-        powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Add-AppxProvisionedPackage -Online -PackagePath '%%F' -SkipLicense -ErrorAction SilentlyContinue" >nul 2>&1
+        powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "try { Add-AppxPackage -Path '%%F' -ErrorAction Stop } catch { $_ | Out-File -Append -LiteralPath '%~dp0install_errors.log'; exit 1 }" >nul 2>&1
+        if errorlevel 1 exit /b 1
     )
 )
 
@@ -52,6 +64,92 @@ $chFill = [char]35
 $chEmpty = [char]45
 $cr = [char]13
 $ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+$storePriceCache = @{}
+
+function Get-StorePriceInfo($productId) {
+    if ($storePriceCache.ContainsKey($productId)) {
+        return $storePriceCache[$productId]
+    }
+
+    $encodedProductId = [Uri]::EscapeDataString($productId)
+    $catalogUrl = "https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=$encodedProductId&market=US&languages=en-us"
+    $catalog = Invoke-RestMethod -Uri $catalogUrl -Headers @{ "User-Agent" = $ua } -TimeoutSec 15
+    $product = $catalog.Products | Where-Object { $_.ProductId -eq $productId } | Select-Object -First 1
+    if (-not $product) {
+        throw "Microsoft Store did not return pricing for product $productId."
+    }
+
+    
+$hasPrice = $false
+$allPurchasePricesFree = $true
+
+foreach ($sku in @($product.DisplaySkuAvailabilities)) {
+    foreach ($availability in @($sku.Availabilities)) {
+        if (@($availability.Actions) -notcontains "Purchase") {
+            continue
+        }
+
+        $price = $availability.OrderManagementData.Price
+
+        if (-not $price) {
+            throw "Microsoft Store returned an unknown purchase price for product $productId."
+        }
+
+        if ($null -ne $price.ListPrice) {
+            $currentPrice = [decimal]$price.ListPrice
+        } elseif ($null -ne $price.MSRP) {
+            $currentPrice = [decimal]$price.MSRP
+        } else {
+            throw "Microsoft Store returned no verifiable purchase price for product $productId."
+        }
+
+        $hasPrice = $true
+
+        if ($currentPrice -ne 0) {
+            $allPurchasePricesFree = $false
+        }
+    }
+}
+
+if (-not $hasPrice) {
+    throw "Microsoft Store returned no verifiable purchase price for product $productId."
+}
+
+$isFree = $allPurchasePricesFree
+
+    $productTitle = $product.LocalizedProperties |
+        ForEach-Object { $_.ProductTitle } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+        Select-Object -First 1
+    $result = [PSCustomObject]@{
+        IsFree = $isFree
+        ProductTitle = if ($productTitle) { $productTitle.Trim() } else { $productId }
+    }
+    $storePriceCache[$productId] = $result
+    return $result
+}
+
+function Get-EligibleStoreApps($apps) {
+    $eligible = @()
+    foreach ($app in $apps) {
+        try {
+            $priceInfo = Get-StorePriceInfo $app.ID
+            if (-not $priceInfo.IsFree) {
+                Write-Host "Excluded $($app.ID): the Store lists this app as paid." -ForegroundColor DarkYellow
+                continue
+            }
+
+            $eligible += [PSCustomObject]@{
+                Name = $priceInfo.ProductTitle
+                ID = $app.ID
+                Source = $app.Source
+            }
+        } catch {
+            Write-Host "Excluded $($app.ID): Store price could not be verified ($($_.Exception.Message))." -ForegroundColor DarkYellow
+        }
+    }
+    return $eligible
+}
 
 function Search-WingetStore($q) {
     $found = @()
@@ -130,9 +228,10 @@ function Search-GlobalStoreAPI($q) {
 while ($true) {
     Clear-Host
 Write-Host "===================================================" -ForegroundColor Cyan
-Write-Host "      WinStoreKit v1.0 - Offline Store Builder" -ForegroundColor Cyan
+Write-Host "      WinStoreKit V2 - Offline Store Builder" -ForegroundColor Cyan
 Write-Host "                 Made by Thorenzz" -ForegroundColor DarkCyan
 Write-Host "===================================================" -ForegroundColor Cyan
+    Write-Host "Only free Store apps, including free apps with in-app purchases, can be searched and downloaded." -ForegroundColor Yellow
     if ($currentOutDir) {
         Write-Host " Active Folder: $currentOutDir" -ForegroundColor DarkGray
         Write-Host "---------------------------------------------------" -ForegroundColor DarkGray
@@ -155,7 +254,12 @@ Write-Host "===================================================" -ForegroundColo
 
     if ($query -match '\b(9[A-Z0-9]{11}|XP[A-Z0-9]{10})\b') {
         $id = $matches[1].ToUpper()
-        $selectedApps += [PSCustomObject]@{ Name = $id; ID = $id }
+        $selectedApps = @(Get-EligibleStoreApps @([PSCustomObject]@{ Name = $id; ID = $id; Source = "Product ID" }))
+        if ($selectedApps.Count -eq 0) {
+            Write-Host "This product is not eligible. Only free Store apps, including free apps with in-app purchases, can be downloaded." -ForegroundColor Red
+            Start-Sleep -Seconds 2
+            continue
+        }
     } else {
         $rawResults = @()
         if ($srcChoice -eq "1" -or $srcChoice -eq "3") {
@@ -176,8 +280,9 @@ Write-Host "===================================================" -ForegroundColo
             }
         }
 
+        $deduped = @(Get-EligibleStoreApps $deduped)
         if ($deduped.Count -eq 0) {
-            Write-Host "No Store apps found matching '$query'." -ForegroundColor Red
+            Write-Host "No eligible free Store apps found matching '$query'. Paid apps are excluded; free apps with in-app purchases are allowed." -ForegroundColor Red
             Start-Sleep -Seconds 2
             continue
         }
@@ -426,31 +531,29 @@ if ($allSuccess) {
             Write-Host "Success! Saved packages, install.bat, install_silent.bat & manifest to: $currentOutDir" -ForegroundColor Green
 
             Write-Host ""
-            Write-Host "Would you like to install the downloaded package(s) on this PC now?" -ForegroundColor Cyan
-            Write-Host " [1] Yes - Install now for All Users (Visible progress)" -ForegroundColor White
+            Write-Host "Would you like to install the downloaded package(s) for the current Windows user?" -ForegroundColor Cyan
+            Write-Host " [1] Yes - Install now (Visible progress)" -ForegroundColor White
             Write-Host " [2] Yes - Install silently in background" -ForegroundColor White
             Write-Host " [3] No  - Keep as offline installer kit only (Default)" -ForegroundColor DarkGray
             $installChoice = Read-Host "Choose (1, 2, or Enter to skip)"
 
             if ($installChoice -eq "1" -or $installChoice -eq "2") {
-                $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
                 $targetBat = if ($installChoice -eq "1") { $visBatPath } else { $silBatPath }
 
                 if ($installChoice -eq "1") {
-                    Write-Host "Launching All-Users Provisioned Installer..." -ForegroundColor Yellow
-                    if ($isAdmin) {
-                        & cmd.exe /c "`"$targetBat`""
-                    } else {
-                        Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$targetBat`"" -Verb RunAs -Wait
+                    Write-Host "Launching current-user installer..." -ForegroundColor Yellow
+                    & cmd.exe /c "`"$targetBat`""
+                    if ($LASTEXITCODE -ne 0) {
+                        Write-Host "Current-user installation failed with exit code $LASTEXITCODE." -ForegroundColor Red
                     }
                 } else {
                     Write-Host "Running silent installation in background..." -ForegroundColor Yellow
-                    if ($isAdmin) {
-                        Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$targetBat`"" -WindowStyle Hidden -Wait
+                    $installProcess = Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$targetBat`"" -WindowStyle Hidden -Wait -PassThru
+                    if ($installProcess.ExitCode -eq 0) {
+                        Write-Host "Installation completed for the current user." -ForegroundColor Green
                     } else {
-                        Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$targetBat`"" -Verb RunAs -WindowStyle Hidden -Wait
+                        Write-Host "Current-user installation failed with exit code $($installProcess.ExitCode)." -ForegroundColor Red
                     }
-                    Write-Host "Silent installation finished!" -ForegroundColor Green
                 }
             }
         }
