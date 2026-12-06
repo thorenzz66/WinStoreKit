@@ -10,7 +10,7 @@ Download your applications once. Keep them on a USB drive, external disk or depl
 
 **Current releases:**
 - **V1.1.0** – PowerShell offline package builder.
-- **V2.0.1 Alpha** – New WPF desktop application, actively under development.
+- **V2.0.2 Alpha** – New WPF desktop application, actively under development.
 
 ---
 
@@ -141,7 +141,7 @@ The Store update control affects Microsoft Store app updates only. It does not d
 
 #### Development Status
 
-**Current version: WinStoreKit V2.0.1 Alpha**
+**Current version: WinStoreKit V2.0.2 Alpha**
 
 The Download Center and Settings are functional. Discover, Categories, My Library and Updates are currently UI placeholders and remain under development.
 
@@ -151,13 +151,13 @@ V2 is actively evolving and is not yet a complete replacement for the V1.1 workf
 
 ## Screenshots
 
-### Download Center — V2.0.1
+### Download Center — V2.0.2
 
 | Light mode | Dark mode |
 |---|---|
-| ![Download Center Light](docs/screenshots/downloads-2.0.1-light.png) | ![Download Center Dark](docs/screenshots/downloads-2.0.1-dark.png) |
+| ![Download Center Light](docs/screenshots/downloads-2.0.2-light.png) | ![Download Center Dark](docs/screenshots/downloads-2.0.2-dark.png) |
 
-### Settings — V2.0.1
+### Settings — V2.0.2
 
 | Light mode | Dark mode |
 |---|---|
@@ -288,7 +288,7 @@ Always ensure that you have the appropriate rights and licences for the applicat
 
 The PowerShell offline package builder is available with three-state application eligibility verification.
 
-**V2.0.1 Alpha – In Development**
+**V2.0.2 Alpha – In Development**
 
 The next-generation WPF desktop application is actively being developed. Features and interfaces may change as development progresses.
 

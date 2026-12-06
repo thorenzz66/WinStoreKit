@@ -1,4 +1,4 @@
-﻿
+
 <Window x:Class="WinStoreKit.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -184,7 +184,7 @@
                         </StackPanel>
                     </Button>
 
-                    <TextBlock Text="WinStoreKit v2.0.1alpha"
+                    <TextBlock Text="WinStoreKit v2.0.2 Alpha"
                                Foreground="{DynamicResource SecondaryText}"
                                FontSize="11"
                                Margin="14,18,0,0"/>

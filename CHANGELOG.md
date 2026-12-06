@@ -1,6 +1,6 @@
 # WinStoreKit Changelog
 
-## [2.0.1 Alpha] - 2026-12-06
+## [2.0.2 Alpha] - 2026-12-06
 
 ### Added
 - New WPF desktop application built with .NET 10.
@@ -10,7 +10,7 @@
 - Settings page with system-wide Microsoft Store automatic-update control.
 - Registry backup and preservation when changing Store update policy.
 - Light and dark themes.
-- Updated V2.0.1 screenshots for Download Center and Settings.
+- Updated V2.0.2 screenshots for Download Center and Settings.
 
 ### Changed
 - Improved desktop application navigation and interface.
