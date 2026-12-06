@@ -12,10 +12,16 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         WindowThemeHelper.SetTitleBarTheme(this, _isDarkTheme);
+
+        RefreshStoreUpdateStatus();
     }
 
-    private void Discover_Click(object sender, RoutedEventArgs e) =>
+    private void Discover_Click(object sender, RoutedEventArgs e)
+    {
+        DiscoverPage.Visibility = Visibility.Visible;
+        SettingsPage.Visibility = Visibility.Collapsed;
         SetPage("Discover", "Explore software for Windows");
+    }
 
     private void Categories_Click(object sender, RoutedEventArgs e) =>
         SetPage("Categories", "Browse software by category");
@@ -36,8 +42,92 @@ public partial class MainWindow : Window
     private void Updates_Click(object sender, RoutedEventArgs e) =>
         SetPage("Updates", "Keep your applications up to date");
 
-    private void Settings_Click(object sender, RoutedEventArgs e) =>
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        DiscoverPage.Visibility = Visibility.Collapsed;
+        SettingsPage.Visibility = Visibility.Visible;
         SetPage("Settings", "Configure WinStoreKit");
+
+        RefreshStoreUpdateStatus();
+    }
+
+    private async void DisableStoreUpdates_Click(
+        object sender, RoutedEventArgs e)
+    {
+        DisableStoreUpdatesButton.IsEnabled = false;
+        RestoreStoreUpdatesButton.IsEnabled = false;
+
+        StoreUpdateStatusText.Text =
+            "Requesting administrator permission...";
+
+        try
+        {
+            string result =
+                await StoreUpdatePolicyManager.ApplyAsync();
+
+            StoreUpdateStatusText.Text =
+                StoreUpdatePolicyManager.GetStatus();
+
+            MessageBox.Show(
+                this,
+                result,
+                "Store Update Control",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        finally
+        {
+            DisableStoreUpdatesButton.IsEnabled = true;
+            RestoreStoreUpdatesButton.IsEnabled = true;
+        }
+    }
+
+    private async void RestoreStoreUpdates_Click(
+        object sender, RoutedEventArgs e)
+    {
+        var confirmation = MessageBox.Show(
+            this,
+            "Restore the original Microsoft Store update policy saved by WinStoreKit?",
+            "Restore Store Update Policy",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        DisableStoreUpdatesButton.IsEnabled = false;
+        RestoreStoreUpdatesButton.IsEnabled = false;
+
+        StoreUpdateStatusText.Text =
+            "Requesting administrator permission...";
+
+        try
+        {
+            string result =
+                await StoreUpdatePolicyManager.RestoreAsync();
+
+            StoreUpdateStatusText.Text =
+                StoreUpdatePolicyManager.GetStatus();
+
+            MessageBox.Show(
+                this,
+                result,
+                "Store Update Control",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        finally
+        {
+            DisableStoreUpdatesButton.IsEnabled = true;
+            RestoreStoreUpdatesButton.IsEnabled = true;
+        }
+    }
+
+    private void RefreshStoreUpdateStatus()
+    {
+        StoreUpdateStatusText.Text =
+            StoreUpdatePolicyManager.GetStatus();
+    }
 
     private void SetPage(string title, string subtitle)
     {
@@ -59,6 +149,7 @@ public partial class MainWindow : Window
         SetApplicationBrush("ScrollBarTrackBrush", _isDarkTheme ? "#2B3037" : "#F3F4F6");
         SetApplicationBrush("ScrollBarThumbBrush", _isDarkTheme ? "#4A515B" : "#C4C9D0");
         SetApplicationBrush("ScrollBarHoverBrush", _isDarkTheme ? "#78ADFF" : "#3978D5");
+
         WindowThemeHelper.SetTitleBarTheme(this, _isDarkTheme);
     }
 

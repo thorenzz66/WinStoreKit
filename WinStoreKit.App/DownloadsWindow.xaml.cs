@@ -273,6 +273,7 @@ public partial class DownloadsWindow : Window
             var result = await _workflow.CreatePackageSetAsync(
                 _queuedApps.ToArray(),
                 parentDirectory,
+                StoreUpdatePolicyCheckBox.IsChecked == true,
                 progress,
                 _operationCancellation.Token);
             DownloadedCountText.Text = result.DownloadedFiles.Count.ToString();
@@ -332,6 +333,7 @@ public partial class DownloadsWindow : Window
         RemoveFromQueueButton.IsEnabled = !busy;
         BrowseOutputFolderButton.IsEnabled = !busy;
         CreateOfflinePackageButton.IsEnabled = !busy;
+        StoreUpdatePolicyCheckBox.IsEnabled = !busy;
     }
 
     private void ApplyTheme(bool dark)

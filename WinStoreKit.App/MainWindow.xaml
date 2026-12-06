@@ -273,9 +273,11 @@
             </Border>
 
             <!-- DISCOVER CONTENT -->
-            <ScrollViewer Grid.Row="1"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="DiscoverPage"
+              Grid.Row="1"
+              Visibility="Visible"
+              VerticalScrollBarVisibility="Auto"
+              HorizontalScrollBarVisibility="Disabled">
 
                 <StackPanel Margin="38,32,38,40">
 
@@ -487,7 +489,93 @@
                                Margin="0,22,0,0"/>
 
                 </StackPanel>
-            </ScrollViewer>
+                        </ScrollViewer>
+
+            <!-- SETTINGS CONTENT -->
+            <ScrollViewer x:Name="SettingsPage"
+                          Grid.Row="1"
+                          Visibility="Collapsed"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+
+                <StackPanel Margin="38,32,38,40">
+
+                    <TextBlock Text="Settings"
+                               FontSize="29"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource PrimaryText}"/>
+
+                    <TextBlock Text="Configure how WinStoreKit manages Microsoft Store applications."
+                               FontSize="14"
+                               Foreground="{DynamicResource SecondaryText}"
+                               Margin="0,7,0,28"/>
+
+                    <Border Background="{DynamicResource SurfaceBackground}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="24"
+                            MaxWidth="850"
+                            HorizontalAlignment="Left">
+
+                        <StackPanel>
+
+                            <TextBlock Text="Store Update Control"
+                                       FontSize="20"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryText}"/>
+
+                            <TextBlock Text="Control automatic updates for Microsoft Store apps across this Windows device."
+                                       FontSize="13"
+                                       Foreground="{DynamicResource SecondaryText}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,8,0,18"/>
+
+                            <Border Background="{DynamicResource HeroBackground}"
+                                    CornerRadius="9"
+                                    Padding="14"
+                                    Margin="0,0,0,18">
+
+                                <StackPanel>
+                                    <TextBlock Text="Current status"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource SecondaryText}"/>
+
+                                    <TextBlock x:Name="StoreUpdateStatusText"
+                                               Text="Checking policy..."
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryText}"
+                                               Margin="0,5,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <WrapPanel>
+                                <Button x:Name="DisableStoreUpdatesButton"
+                                        Content="Disable automatic updates"
+                                        Padding="16,10"
+                                        Margin="0,0,10,8"
+                                        Click="DisableStoreUpdates_Click"/>
+
+                                <Button x:Name="RestoreStoreUpdatesButton"
+                                        Content="Restore previous setting"
+                                        Padding="16,10"
+                                        Margin="0,0,0,8"
+                                        Click="RestoreStoreUpdates_Click"/>
+                            </WrapPanel>
+
+                            <TextBlock Text="This device-wide setting affects all Microsoft Store apps, not only apps downloaded with WinStoreKit. It does not disable Windows Update or Windows security updates. Administrator permission is required."
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SecondaryText}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,12,0,0"/>
+
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+                        </ScrollViewer>
         </Grid>
     </Grid>
 </Window>

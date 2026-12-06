@@ -89,7 +89,7 @@ internal sealed class DownloadWorkflow
     private const string StoreImagesHost = "store-images.s-microsoft.com";
     private const string ResolverUrl = "https://store.rg-adguard.net/api/GetFiles";
     private const long MaximumThumbnailBytes = 10 * 1024 * 1024;
-    private static readonly Regex ProductIdPattern = new(@"\b(9[A-Z0-9]{11}|XP[A-Z0-9]{10})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex ProductIdPattern = new(@"\b(9[A-Z0-9]{11}|XP[A-Z0-9]{10,12})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex AnchorPattern = new("<a\\s+href=\"([^\"]+)\"[^>]*>([^<]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex PackagePattern = new(@"\.(appx|msix|appxbundle|msixbundle)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex VersionedNamePattern = new(@"^([^_]+)_(\d+\.\d+\.\d+\.\d+)_", RegexOptions.Compiled);
@@ -132,9 +132,10 @@ internal sealed class DownloadWorkflow
 
             if (source is StoreSearchSource.Both or StoreSearchSource.Winget)
             {
+                IReadOnlyList<StoreApp> wingetResults = [];
                 try
                 {
-                    results.AddRange(await SearchWingetAsync(query, cancellationToken));
+                    wingetResults = await SearchWingetAsync(query, cancellationToken);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -144,6 +145,24 @@ internal sealed class DownloadWorkflow
                 {
                     errors.Add($"winget: {DescribeException(exception)}");
                 }
+
+                if (wingetResults.Count == 0 && results.Count == 0)
+                {
+                    try
+                    {
+                        wingetResults = await SearchManifestApiAsync(query, cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+                    {
+                        errors.Add($"Store manifest API: {DescribeException(exception)}");
+                    }
+                }
+
+                results.AddRange(wingetResults);
             }
         }
 
@@ -270,6 +289,7 @@ internal sealed class DownloadWorkflow
     public async Task<PackageSetResult> CreatePackageSetAsync(
         IReadOnlyCollection<StoreApp> apps,
         string parentDirectory,
+        bool includeStoreUpdatePolicy,
         IProgress<PackageProgress> progress,
         CancellationToken cancellationToken)
     {
@@ -384,6 +404,7 @@ internal sealed class DownloadWorkflow
         {
             await WriteInstallScriptsAsync(
                 outputDirectory,
+                includeStoreUpdatePolicy,
                 cancellationToken);
         }
 
@@ -392,6 +413,7 @@ internal sealed class DownloadWorkflow
             appMetadata,
             packageSetBytes,
             installerCreated,
+            includeStoreUpdatePolicy,
             cancellationToken);
 
         return new PackageSetResult(
@@ -402,73 +424,29 @@ internal sealed class DownloadWorkflow
             packageSetBytes);
     }
 
-    private static async Task<IReadOnlyList<StoreApp>> SearchStoreApiAsync(string query, CancellationToken cancellationToken)
+    private static Task<IReadOnlyList<StoreApp>> SearchStoreApiAsync(string query, CancellationToken cancellationToken) =>
+        SearchManifestApiAsync(query, cancellationToken);
+
+    private static async Task<IReadOnlyList<StoreApp>> SearchManifestApiAsync(string query, CancellationToken cancellationToken)
     {
-        var encodedQuery = Uri.EscapeDataString(query);
-        var url = $"https://{StoreHost}/v8.0/pages/search?market=US&locale=en-US&deviceFamily=Windows.Desktop&query={encodedQuery}";
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+        var payload = JsonSerializer.Serialize(new
+        {
+            Query = new { KeyWord = query, MatchType = "Substring" }
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"https://{StoreHost}/v9.0/manifestSearch")
+        {
+            Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json")
+        };
+        request.Headers.UserAgent.ParseAdd("winget-cli WindowsPackageManager/1.9.25200");
+        request.Headers.TryAddWithoutValidation("Version", "1.0.0");
         using var response = await HttpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
-        using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        using var document = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(cancellationToken),
+            cancellationToken: cancellationToken);
         var results = new List<StoreApp>();
-        ReadStoreCards(document.RootElement, results);
-
-        if (results.Count == 0)
-        {
-            var payload = JsonSerializer.Serialize(new
-            {
-                Query = new { KeyWord = query, MatchType = "Substring" }
-            });
-            using var manifestRequest = new HttpRequestMessage(HttpMethod.Post, $"https://{StoreHost}/v9.0/manifestSearch")
-            {
-                Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json")
-            };
-            manifestRequest.Headers.UserAgent.ParseAdd("winget-cli WindowsPackageManager/1.9.25200");
-            manifestRequest.Headers.TryAddWithoutValidation("Version", "1.0.0");
-            using var manifestResponse = await HttpClient.SendAsync(manifestRequest, cancellationToken);
-            manifestResponse.EnsureSuccessStatusCode();
-            using var manifestDocument = await JsonDocument.ParseAsync(
-                await manifestResponse.Content.ReadAsStreamAsync(cancellationToken),
-                cancellationToken: cancellationToken);
-            ReadManifestResults(manifestDocument.RootElement, results);
-        }
-
+        ReadManifestResults(document.RootElement, results);
         return results;
-    }
-
-    private static void ReadStoreCards(JsonElement element, ICollection<StoreApp> results)
-    {
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-            string? id = null;
-            string? title = null;
-            foreach (var property in element.EnumerateObject())
-            {
-                if (property.Name.Equals("ProductId", StringComparison.OrdinalIgnoreCase))
-                {
-                    id = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : null;
-                }
-                else if (property.Name.Equals("Title", StringComparison.OrdinalIgnoreCase))
-                {
-                    title = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : null;
-                }
-
-                ReadStoreCards(property.Value, results);
-            }
-
-            if (id is not null && title is not null && ProductIdPattern.IsMatch(id))
-            {
-                results.Add(new StoreApp(title.Trim(), id.ToUpperInvariant(), "Store API"));
-            }
-        }
-        else if (element.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var item in element.EnumerateArray())
-            {
-                ReadStoreCards(item, results);
-            }
-        }
     }
 
     private static void ReadManifestResults(JsonElement root, ICollection<StoreApp> results)
@@ -1406,6 +1384,7 @@ internal sealed class DownloadWorkflow
         IReadOnlyList<OfflineAppMetadata> apps,
         long totalPackageBytes,
         bool installerCreated,
+        bool includeStoreUpdatePolicy,
         CancellationToken cancellationToken)
     {
         var manifest = new OfflineCollectionManifest(
@@ -1449,6 +1428,9 @@ internal sealed class DownloadWorkflow
             }));
         const string perUserInstallMessage = "<p>Run install.bat to install for the current Windows user without administrator rights. The Microsoft Store app is not required; Windows AppX deployment support must be available.</p>";
         const string allUsersInstallMessage = "<p>Run install_all_users.bat for administrator-approved provisioning. Windows provisions the package for the approving account and new user profiles; other existing profiles may need the per-user installer. This option requires Windows AppX provisioning support and may be restricted by licensing or device policy.</p>";
+        var storeUpdateMessage = installerCreated && includeStoreUpdatePolicy
+            ? "<p><strong>Optional Store Update Control:</strong> The installers will ask whether to disable automatic updates for all Microsoft Store apps. This does not affect Windows Update or Windows security updates. The choice is optional and requires administrator approval.</p>"
+            : string.Empty;
         var installerMessage = installerCreated
             ? perUserInstallMessage + allUsersInstallMessage
             : "<p>The package set is incomplete, so installer scripts were not generated.</p>";
@@ -1481,6 +1463,7 @@ internal sealed class DownloadWorkflow
                 <h1>{{WebUtility.HtmlEncode(collectionTitle)}}</h1>
                 <p class="summary">Total package size: <strong>{{FormatPackageSize(totalPackageBytes)}}</strong> · {{apps.Count}} app(s)</p>
                 {{installerMessage}}
+                {{storeUpdateMessage}}
                 {{appCards}}
               </main>
             </body>
@@ -1549,9 +1532,10 @@ internal sealed class DownloadWorkflow
 
     private static async Task WriteInstallScriptsAsync(
         string outputDirectory,
+        bool includeStoreUpdatePolicy,
         CancellationToken cancellationToken)
     {
-        const string script = """
+        var script = """
             $ErrorActionPreference = 'Stop'
             if (-not (Get-Command Add-AppxPackage -ErrorAction SilentlyContinue)) {
                 throw 'This Windows installation does not include AppX deployment support. Microsoft Store is not required, but Windows AppX deployment components must be available.'
@@ -1597,6 +1581,96 @@ internal sealed class DownloadWorkflow
             }
             Write-Host 'Installation completed for the current Windows user.'
             """;
+        const string storeUpdatePolicyScript = """
+            param([switch]$ApplyConfirmed)
+
+            function Get-RegistryValueOrNull([string]$Path, [string]$Name) {
+                if (-not (Test-Path -LiteralPath $Path)) { return $null }
+                $key = Get-Item -LiteralPath $Path
+                if ($key.GetValueNames() -contains $Name) { return $key.GetValue($Name) }
+                return $null
+            }
+
+            $ErrorActionPreference = 'Stop'
+            $PolicyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore'
+            $BackupPath = 'HKLM:\SOFTWARE\WinStoreKit\StoreUpdateControl'
+
+            if (-not $ApplyConfirmed) {
+                Write-Host ''
+                Write-Host 'Optional Store Update Control'
+                Write-Host 'This affects automatic updates for ALL Microsoft Store apps.'
+                Write-Host 'It does not disable Windows Update or Windows security updates.'
+                $answer = Read-Host 'Disable automatic Store app updates? (Y/N)'
+                if ($answer -notmatch '^(Y|YES)$') {
+                    Write-Host 'Store update policy left unchanged.'
+                    exit 0
+                }
+            }
+
+            $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+            $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+
+            if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+                $argumentLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -ApplyConfirmed' -f $PSCommandPath
+                try {
+                    $process = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -ArgumentList $argumentLine
+                }
+                catch {
+                    if ($_.Exception.NativeErrorCode -eq 1223) {
+                        Write-Warning 'Administrator approval was cancelled. No policy change was made.'
+                        exit 0
+                    }
+                    throw
+                }
+                if ($process.ExitCode -ne 0) {
+                    throw "Elevated policy operation failed with exit code $($process.ExitCode)."
+                }
+                exit 0
+            }
+
+            if (Test-Path $BackupPath) {
+                $current = Get-RegistryValueOrNull -Path $PolicyPath -Name AutoDownload
+                if ($current -eq 2) {
+                    Write-Host 'Automatic Store app updates are already disabled by WinStoreKit.'
+                    exit 0
+                }
+                throw 'A WinStoreKit backup already exists, but the current policy differs. No changes were made.'
+            }
+
+            $existing = Get-RegistryValueOrNull -Path $PolicyPath -Name AutoDownload
+            if ($null -ne $existing) {
+                throw "An existing Store update policy was found (value: $existing). WinStoreKit will not overwrite it."
+            }
+
+            $keyExisted = Test-Path $PolicyPath
+            New-Item -Path $BackupPath -Force | Out-Null
+            try {
+                New-ItemProperty -Path $BackupPath -Name BackupVersion -PropertyType DWord -Value 1 -Force | Out-Null
+                New-ItemProperty -Path $BackupPath -Name PolicyKeyExisted -PropertyType DWord -Value ([int]$keyExisted) -Force | Out-Null
+                New-ItemProperty -Path $BackupPath -Name OriginalValueExisted -PropertyType DWord -Value 0 -Force | Out-Null
+                New-ItemProperty -Path $BackupPath -Name AppliedValue -PropertyType DWord -Value 2 -Force | Out-Null
+                New-Item -Path $PolicyPath -Force | Out-Null
+                New-ItemProperty -Path $PolicyPath -Name AutoDownload -PropertyType DWord -Value 2 -Force | Out-Null
+            }
+            catch {
+                Remove-Item -Path $BackupPath -Recurse -Force -ErrorAction SilentlyContinue
+                throw
+            }
+
+            Write-Host 'Automatic Store app updates have been disabled. WinStoreKit saved the original registry state.'
+            """;
+
+        if (includeStoreUpdatePolicy)
+        {
+            await File.WriteAllTextAsync(
+                Path.Combine(outputDirectory, "store_update_policy.ps1"),
+                storeUpdatePolicyScript,
+                cancellationToken);
+        }
+        if (includeStoreUpdatePolicy)
+        {
+            script += "\r\nif ($env:WINSTOREKIT_SILENT -ne '1') { & \"$PSScriptRoot\\store_update_policy.ps1\" }\r\n";
+        }
         await File.WriteAllTextAsync(Path.Combine(outputDirectory, "install.ps1"), script, cancellationToken);
         await File.WriteAllTextAsync(
             Path.Combine(outputDirectory, "install.bat"),
@@ -1604,10 +1678,10 @@ internal sealed class DownloadWorkflow
             cancellationToken);
         await File.WriteAllTextAsync(
             Path.Combine(outputDirectory, "install_silent.bat"),
-            "@echo off\r\npowershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%~dp0install.ps1\"\r\n",
+            "@echo off\r\nset WINSTOREKIT_SILENT=1\r\npowershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%~dp0install.ps1\"\r\n",
             cancellationToken);
 
-        const string allUsersScript = """
+        var allUsersScript = """
             $ErrorActionPreference = 'Stop'
             if (-not (Get-Command Add-AppxProvisionedPackage -ErrorAction SilentlyContinue)) {
                 throw 'This Windows installation does not include AppX provisioning support.'
@@ -1657,6 +1731,10 @@ internal sealed class DownloadWorkflow
             }
             Write-Host 'Package provisioning completed. Windows applies provisioned packages to the approving account and new user profiles.'
             """;
+        if (includeStoreUpdatePolicy)
+        {
+            allUsersScript += "\r\n& \"$PSScriptRoot\\store_update_policy.ps1\"\r\n";
+        }
         await File.WriteAllTextAsync(
             Path.Combine(outputDirectory, "install_all_users.ps1"),
             allUsersScript,

@@ -595,6 +595,13 @@
                                 Padding="10,6" Margin="6,0,0,0"
                                 Click="BrowseOutputFolder_Click"/>
                     </Grid>
+                    <CheckBox x:Name="StoreUpdatePolicyCheckBox"
+                              Content="Offer to disable automatic Microsoft Store app updates"
+                              IsChecked="False"
+                              Foreground="{DynamicResource PrimaryText}"
+                              FontSize="12"
+                              Margin="0,14,0,0"
+                              ToolTip="The generated interactive installers will ask before changing the device-wide Store update policy"/>
                     <Button x:Name="CreateOfflinePackageButton" Content="Create offline package"
                             Style="{StaticResource PrimaryButton}"
                             HorizontalAlignment="Stretch" Margin="0,14,0,0"

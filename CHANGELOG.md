@@ -1,5 +1,25 @@
 # WinStoreKit Changelog
 
+## [2.0.1 Alpha] - 2026-12-06
+
+### Added
+- New WPF desktop application built with .NET 10.
+- Download Center with Microsoft Store search and download queue.
+- Offline Collection Builder for reusable application packages.
+- Generated installation scripts for current-user, all-users provisioning where supported, and silent installation.
+- Settings page with system-wide Microsoft Store automatic-update control.
+- Registry backup and preservation when changing Store update policy.
+- Light and dark themes.
+- Updated V2.0.1 screenshots for Download Center and Settings.
+
+### Changed
+- Improved desktop application navigation and interface.
+- Expanded offline package workflow in the V2 desktop application.
+
+### Development Status
+- Download Center and Settings are functional.
+- Discover, Categories, My Library and Updates remain UI placeholders under development.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

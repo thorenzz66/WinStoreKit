@@ -119,35 +119,61 @@ The original PowerShell implementation provides:
 
 ### WinStoreKit V2 – Modern Desktop Application
 
-V2 is the next generation of WinStoreKit, built as a modern Windows desktop application.
+V2 is the next generation of WinStoreKit, built as a modern Windows desktop application using WPF and .NET 10.
 
-Development includes:
+#### Functional Features
 
-- Modern WPF interface.
-- Windows 11-inspired design with light and dark themes.
-- Application discovery interface.
-- Download Center.
-- Application download and dependency workflows.
-- Batch application management.
-- Offline package preparation.
+- **Download Center**
+  - Microsoft Store application search.
+  - Download queue and progress tracking.
+  - Application packages and automatic dependency collection.
+  - Offline Collection Builder for reusable offline installation packages.
+  - Generated installation scripts for current-user, all-users provisioning where supported, and silent installation.
 
-**Current status:** V2.0.1 Alpha. The download section is the current functional focus, and other features are still under development. The V2 application is not yet a replacement for the complete V1 workflow.
+- **Settings**
+  - System-wide Microsoft Store automatic-update control.
+  - Disable automatic updates for Microsoft Store apps.
+  - Restore the previously saved Store update policy.
+  - Registry backup and protection against overwriting externally changed settings.
+  - Administrator elevation when required.
+
+The Store update control affects Microsoft Store app updates only. It does not disable Windows Update or Windows security updates.
+
+#### Development Status
+
+**Current version: WinStoreKit V2.0.1 Alpha**
+
+The Download Center and Settings are functional. Discover, Categories, My Library and Updates are currently UI placeholders and remain under development.
+
+V2 is actively evolving and is not yet a complete replacement for the V1.1 workflow.
 
 ---
 
 ## Screenshots
 
-### Discover
+### Download Center — V2.0.1
+
+| Light mode | Dark mode |
+|---|---|
+| ![Download Center Light](docs/screenshots/downloads-2.0.1-light.png) | ![Download Center Dark](docs/screenshots/downloads-2.0.1-dark.png) |
+
+### Settings — V2.0.1
+
+| Light mode | Dark mode |
+|---|---|
+| ![Settings Light](docs/screenshots/settings-light.png) | ![Settings Dark](docs/screenshots/settings-dark.png) |
+
+### Discover — Earlier UI Preview
 
 | Light mode | Dark mode |
 |---|---|
 | ![Discover Light](docs/screenshots/discover-light.png) | ![Discover Dark](docs/screenshots/discover-dark.png) |
 
-### Downloads
+### Earlier Downloads UI
 
 | Light mode | Dark mode |
 |---|---|
-| ![Downloads Light](docs/screenshots/downloads-light.png) | ![Downloads Dark](docs/screenshots/downloads-dark.png) |
+| ![Earlier Downloads Light](docs/screenshots/downloads-light.png) | ![Earlier Downloads Dark](docs/screenshots/downloads-dark.png) |
 
 ---
 
