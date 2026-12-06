@@ -150,14 +150,46 @@ function Get-EligibleStoreApps($apps) {
     }
     return $eligible
 }
+function Get-StoreAppEligibility($apps) {
+    $checked = @()
 
+    foreach ($app in $apps) {
+        try {
+            $priceInfo = Get-StorePriceInfo $app.ID
+
+            $status = if ($priceInfo.IsFree) {
+                "Free"
+            } else {
+                "Paid"
+            }
+
+            $checked += [PSCustomObject]@{
+                Name   = $priceInfo.ProductTitle
+                ID     = $app.ID
+                Source = $app.Source
+                Status = $status
+                Reason = ""
+            }
+        } catch {
+            $checked += [PSCustomObject]@{
+                Name   = $app.Name
+                ID     = $app.ID
+                Source = $app.Source
+                Status = "Unverified"
+                Reason = $_.Exception.Message
+            }
+        }
+    }
+
+    return $checked
+}
 function Search-WingetStore($q) {
     $found = @()
     try {
         $rawSearch = & winget.exe search "$q" --source msstore --accept-source-agreements 2>&1 | Out-String
-        $lines = $rawSearch -split "`r?`n" | Where-Object { $_ -match '\b(9[A-Z0-9]{11}|XP[A-Z0-9]{10})\b' }
+        $lines = $rawSearch -split "`r?`n" | Where-Object { $_ -match '\b(9[A-Z0-9]{11}|XP[A-Z0-9]{12})\b' }
         foreach ($line in $lines) {
-            if ($line -match '\b(9[A-Z0-9]{11}|XP[A-Z0-9]{10})\b') {
+            if ($line -match '\b(9[A-Z0-9]{11}|XP[A-Z0-9]{12})\b') {
                 $id = $matches[1].ToUpper()
                 $name = ($line -split $id)[0].Trim() -replace '[^\x20-\x7E]', ''
                 if (-not [string]::IsNullOrWhiteSpace($name)) {
@@ -179,9 +211,9 @@ function Search-GlobalStoreAPI($q) {
         $storeSearchUrl = "https://$storeHost/v8.0/pages/search?market=US&locale=en-US&deviceFamily=Windows.Desktop&query=$encoded"
         $resp = Invoke-RestMethod -Uri $storeSearchUrl -Headers @{ "User-Agent" = $ua; "Accept" = "application/json" } -TimeoutSec 12
         $jsonText = $resp | ConvertTo-Json -Depth 12 -Compress
-        $matchesCards = [regex]::Matches($jsonText, '"ProductId"\s*:\s*"(9[A-Z0-9]{11}|XP[A-Z0-9]{10})"[^}]*?"Title"\s*:\s*"([^"]+)"', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+        $matchesCards = [regex]::Matches($jsonText, '"ProductId"\s*:\s*"(9[A-Z0-9]{11}|XP[A-Z0-9]{12})"[^}]*?"Title"\s*:\s*"([^"]+)"', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
         if ($matchesCards.Count -eq 0) {
-            $matchesCards = [regex]::Matches($jsonText, '"Title"\s*:\s*"([^"]+)"[^}]*?"ProductId"\s*:\s*"(9[A-Z0-9]{11}|XP[A-Z0-9]{10})"', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+            $matchesCards = [regex]::Matches($jsonText, '"Title"\s*:\s*"([^"]+)"[^}]*?"ProductId"\s*:\s*"(9[A-Z0-9]{11}|XP[A-Z0-9]{12})"', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
             foreach ($m in $matchesCards) {
                 $found += [PSCustomObject]@{ Name = $m.Groups[1].Value.Trim(); ID = $m.Groups[2].Value.ToUpper(); Source = "StoreGlobal" }
             }
@@ -192,9 +224,8 @@ function Search-GlobalStoreAPI($q) {
         }
     } catch {}
 
-    # 2. Store Manifest Search REST API (Fallback)
-    if ($found.Count -eq 0) {
-        try {
+    # 2. Store Manifest Search REST API (Additional Search)
+try {
             $manifestUrl = "https://$storeHost/v9.0/manifestSearch"
             $payload = @{
                 Query = @{
@@ -214,13 +245,12 @@ function Search-GlobalStoreAPI($q) {
                 foreach ($item in $resp.Data) {
                     $id = $item.PackageIdentifier
                     $name = $item.PackageName
-                    if ($id -match '^(9[A-Z0-9]{11}|XP[A-Z0-9]{10})$' -and $name) {
+                    if ($id -match '^(9[A-Z0-9]{11}|XP[A-Z0-9]{12})$' -and $name) {
                         $found += [PSCustomObject]@{ Name = $name.Trim(); ID = $id.ToUpper(); Source = "ManifestAPI" }
                     }
                 }
             }
         } catch {}
-    }
 
     return $found
 }
@@ -228,7 +258,7 @@ function Search-GlobalStoreAPI($q) {
 while ($true) {
     Clear-Host
 Write-Host "===================================================" -ForegroundColor Cyan
-Write-Host "      WinStoreKit V2 - Offline Store Builder" -ForegroundColor Cyan
+Write-Host "      WinStoreKit V1.1 - Offline Store Builder" -ForegroundColor Cyan
 Write-Host "                 Made by Thorenzz" -ForegroundColor DarkCyan
 Write-Host "===================================================" -ForegroundColor Cyan
     Write-Host "Only free Store apps, including free apps with in-app purchases, can be searched and downloaded." -ForegroundColor Yellow
@@ -252,11 +282,32 @@ Write-Host "===================================================" -ForegroundColo
 
     $selectedApps = @()
 
-    if ($query -match '\b(9[A-Z0-9]{11}|XP[A-Z0-9]{10})\b') {
+        if ($query -match '\b(9[A-Z0-9]{11}|XP[A-Z0-9]{12})\b') {
         $id = $matches[1].ToUpper()
-        $selectedApps = @(Get-EligibleStoreApps @([PSCustomObject]@{ Name = $id; ID = $id; Source = "Product ID" }))
-        if ($selectedApps.Count -eq 0) {
-            Write-Host "This product is not eligible. Only free Store apps, including free apps with in-app purchases, can be downloaded." -ForegroundColor Red
+        $checked = @(Get-StoreAppEligibility @([PSCustomObject]@{
+            Name = $id
+            ID = $id
+            Source = "Product ID"
+        }))
+
+        $item = $checked[0]
+        $color = switch ($item.Status) {
+            "Free"       { "Green" }
+            "Paid"       { "Red" }
+            "Unverified" { "Yellow" }
+            default      { "Gray" }
+        }
+
+        Write-Host "Product: $($item.Name) ($($item.ID)) - $($item.Status)" -ForegroundColor $color
+
+        if ($item.Status -eq "Free") {
+            $selectedApps = @([PSCustomObject]@{
+                Name = $item.Name
+                ID = $item.ID
+                Source = $item.Source
+            })
+        } else {
+            Write-Host "Blocked: only verified free apps can be downloaded." -ForegroundColor Red
             Start-Sleep -Seconds 2
             continue
         }
@@ -280,19 +331,34 @@ Write-Host "===================================================" -ForegroundColo
             }
         }
 
-        $deduped = @(Get-EligibleStoreApps $deduped)
+        $deduped = @(Get-StoreAppEligibility $deduped)
         if ($deduped.Count -eq 0) {
-            Write-Host "No eligible free Store apps found matching '$query'. Paid apps are excluded; free apps with in-app purchases are allowed." -ForegroundColor Red
+            Write-Host "No Store search results found matching '$query'." -ForegroundColor Red
             Start-Sleep -Seconds 2
             continue
         }
 
-        $results = @()
+                $results = @()
         $index = 1
         Write-Host ""
+
         foreach ($item in $deduped) {
-            $results += [PSCustomObject]@{ Num = $index; Name = $item.Name; ID = $item.ID }
-            Write-Host (" [{0}] {1} ({2}) [{3}]" -f $index, $item.Name, $item.ID, $item.Source) -ForegroundColor Green
+            $results += [PSCustomObject]@{
+                Num = $index
+                Name = $item.Name
+                ID = $item.ID
+                Source = $item.Source
+                Status = $item.Status
+            }
+
+            $color = switch ($item.Status) {
+                "Free"       { "Green" }
+                "Paid"       { "Red" }
+                "Unverified" { "Yellow" }
+                default      { "Gray" }
+            }
+
+            Write-Host (" [{0}] {1} ({2}) [{3}] - {4}" -f $index, $item.Name, $item.ID, $item.Source, $item.Status) -ForegroundColor $color
             $index++
         }
 
@@ -301,17 +367,25 @@ Write-Host "===================================================" -ForegroundColo
         if ($choice -eq "0" -or [string]::IsNullOrWhiteSpace($choice)) { continue }
 
         if ($choice.Trim().ToLower() -eq "all") {
-            $selectedApps = $results
+            $selectedApps = @($results | Where-Object { $_.Status -eq "Free" })
         } else {
             $nums = $choice -split '[,\s]+' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ } | Select-Object -Unique
+
             foreach ($n in $nums) {
                 $matchItem = $results | Where-Object { $_.Num -eq $n }
-                if ($matchItem) { $selectedApps += $matchItem }
+
+                if ($matchItem) {
+                    if ($matchItem.Status -eq "Free") {
+                        $selectedApps += $matchItem
+                    } else {
+                        Write-Host "Blocked: $($matchItem.Name) is $($matchItem.Status). Only verified free apps can be downloaded." -ForegroundColor Red
+                    }
+                }
             }
         }
 
         if ($selectedApps.Count -eq 0) {
-            Write-Host "Invalid selection." -ForegroundColor Red
+            Write-Host "No verified free apps selected." -ForegroundColor Red
             Start-Sleep -Seconds 2
             continue
         }
@@ -515,7 +589,7 @@ if (-not $fileSuccess) { $allSuccess = $false }
 if ($manifestEntries.Count -gt 0) {
 $manifestPath = Join-Path $currentOutDir "packages_included.txt"
 if (-not (Test-Path $manifestPath)) {
-Set-Content -Path $manifestPath -Value "Generated by WinStoreKit v1.0 (Made by Thorenzz)" -Encoding UTF8
+Set-Content -Path $manifestPath -Value "Generated by WinStoreKit v1.1 (Made by Thorenzz)" -Encoding UTF8
 }
 $headerStamp = "=== Added $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') ==="
 Add-Content -Path $manifestPath -Value $headerStamp -Encoding UTF8
