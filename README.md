@@ -10,7 +10,7 @@ Download your applications once. Keep them on a USB drive, external disk or depl
 
 **Current releases:**
 - **V1.1.0** – PowerShell offline package builder.
-- **V2.0.2 Alpha** – New WPF desktop application, actively under development.
+- **V2.0.2 Alpha** – WPF desktop application with a functional Download Center and Settings, including system-wide Microsoft Store automatic-update control.
 
 ---
 
@@ -131,13 +131,20 @@ V2 is the next generation of WinStoreKit, built as a modern Windows desktop appl
   - Generated installation scripts for current-user, all-users provisioning where supported, and silent installation.
 
 - **Settings**
-  - System-wide Microsoft Store automatic-update control.
-  - Disable automatic updates for Microsoft Store apps.
-  - Restore the previously saved Store update policy.
-  - Registry backup and protection against overwriting externally changed settings.
-  - Administrator elevation when required.
+  - Dedicated settings page with a system-wide Microsoft Store automatic-update control.
+  - Option to disable automatic updates for Microsoft Store applications across the system.
+  - Option to restore the Store update policy that was in place before WinStoreKit changed it.
+  - Backup and preservation of the existing registry/policy state before making a change.
+  - Protection checks to help avoid overwriting settings that have been changed externally.
+  - Administrator elevation through UAC when Windows requires elevated permissions.
 
-The Store update control affects Microsoft Store app updates only. It does not disable Windows Update or Windows security updates.
+#### System-wide Store Update Control
+
+The Store Update Control feature gives the user control over automatic updates for Microsoft Store apps without having to change the setting manually in Windows policy or the registry.
+
+When automatic updates are disabled, WinStoreKit preserves the previous Store update policy so it can be restored later. Before restoring, the app checks for externally changed settings to help protect changes made outside WinStoreKit. Operations that require administrative permissions request elevation through Windows UAC.
+
+**Scope and safety:** this control applies only to automatic updates for Microsoft Store applications. It does not disable Windows Update, Windows security updates, or other Windows servicing mechanisms.
 
 #### Development Status
 
@@ -185,16 +192,16 @@ Official release packages and versioned source code are available through GitHub
 - [GitHub Releases](https://github.com/Thorenzz66/WinStoreKit/releases)
 - [Source Repository](https://github.com/Thorenzz66/WinStoreKit)
 
-### V2 Build Configurations
+### V2.0.2 Alpha — Windows x64 Packages
 
-V2 development builds are planned in two configurations:
+The V2.0.2 Alpha release is available in two Windows x64 configurations:
 
 | Package | Description |
 |---|---|
-| Framework-dependent | Smaller Windows x64 package requiring the .NET 10 Desktop Runtime |
-| Self-contained | Windows x64 package including the required .NET runtime |
+| [Framework-dependent ZIP](https://github.com/Thorenzz66/WinStoreKit/releases/download/v2.0.2-alpha/WinStoreKit-2.0.2-alpha-win-x64-framework-dependent.zip) | Smaller package; requires the .NET 10 Windows Desktop Runtime (x64). |
+| [Self-contained ZIP](https://github.com/Thorenzz66/WinStoreKit/releases/download/v2.0.2-alpha/WinStoreKit-2.0.2-alpha-win-x64-self-contained.zip) | Includes the required .NET runtime; does not require a separate .NET Desktop Runtime installation. |
 
-The self-contained version is intended for systems without the required runtime already installed.
+Both packages contain the same WinStoreKit application. Choose the framework-dependent package if the required runtime is already installed, or the self-contained package for a more portable setup. See the [V2.0.2 Alpha release page](https://github.com/Thorenzz66/WinStoreKit/releases/tag/v2.0.2-alpha) for release information.
 
 ---
 
